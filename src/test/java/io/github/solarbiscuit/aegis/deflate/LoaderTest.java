@@ -2,7 +2,6 @@ package io.github.solarbiscuit.aegis.deflate;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
@@ -15,7 +14,9 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -72,6 +73,12 @@ class LoaderTest {
         }
         try (Stream<Path> all = Files.walk(folder)) {
             return all.filter(Files::isRegularFile).toList();
+        }
+    }
+
+    private static Set<Path> folders(Path folder) throws IOException {
+        try (Stream<Path> all = Files.list(folder)) {
+            return all.filter(Files::isDirectory).collect(Collectors.toSet());
         }
     }
 
@@ -141,7 +148,7 @@ class LoaderTest {
             if (!WINDOWS) {
                 assertEquals(List.of(), files(this.scratch), "the temporary copy is gone");
             }
-            assertFalse(Files.exists(this.temp.resolve("?")) || Files.exists(this.temp.resolve(".cache")), "a relative folder was used");
+            assertEquals(Set.of(this.home, this.scratch), folders(this.temp), "a relative folder was used");
         }
     }
 

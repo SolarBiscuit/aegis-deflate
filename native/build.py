@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the native library for every platform, on any one computer.
 
-    python3 native/build.py [--zig PATH] [--java-home DIR] [--out DIR] [platform ...]
+    python3 native/build.py [--zig PATH] [--java-home DIR] [--out DIR] [--check] [--roundtrip DIR] [platform ...]
 
 Needs Zig 0.17.1 (https://ziglang.org/download) and any JDK, for jni.h. Writes build/natives/<platform>/<library> and build/natives/natives.sha256.
 Compiles libdeflate's original sources; for x86-64 a copy gets one hint for the compiler (HINT_AFTER).
@@ -180,12 +180,27 @@ def problems(platform, path, exports):
     return bad, seen
 
 
+def roundtrip(zig, folder, platforms):
+    """The C test program for every platform, and one for x86-64 that needs a newer CPU: it has to fail where old CPUs are tested, or that test proves nothing."""
+    folder.mkdir(parents=True, exist_ok=True)
+    jobs = [(PLATFORMS[p][0], "baseline", "roundtrip-" + p + (".exe" if p.startswith("windows") else ""), p) for p in platforms]
+    jobs.append((PLATFORMS["linux_x86_64"][0], "haswell", "needs-new-cpu", "linux_x86_64"))
+    for target, cpu, name, platform in jobs:
+        command = [zig, "cc", "-target", target, "-mcpu=" + cpu, "-O2", "-g0", "-o", folder / name, NATIVE / "test" / "roundtrip.c"]
+        command += {"linux": ["-ldl"], "musl": ["-dynamic"]}.get("musl" if platform.endswith("musl") else platform.split("_")[0], [])
+        subprocess.run([str(part) for part in command], check=True)
+    for extra in folder.glob("*.pdb"):
+        extra.unlink()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("platforms", nargs="*", metavar="platform", help="default: all of " + ", ".join(PLATFORMS))
     parser.add_argument("--zig", default=os.environ.get("ZIG") or shutil.which("zig"))
     parser.add_argument("--java-home", default=os.environ.get("JAVA_HOME"))
     parser.add_argument("--out", type=pathlib.Path, default=NATIVE.parent / "build" / "natives")
+    parser.add_argument("--check", action="store_true", help="fail unless the files have the hashes in native/natives.sha256")
+    parser.add_argument("--roundtrip", type=pathlib.Path, metavar="DIR", help="also build the C test program for every platform")
     args = parser.parse_args()
     unknown = [p for p in args.platforms if p not in PLATFORMS]
     if unknown:
@@ -224,6 +239,13 @@ def main():
         return 1
     if len(platforms) == len(PLATFORMS):
         (out / "natives.sha256").write_text("".join(hashes))
+    if args.roundtrip:
+        roundtrip(args.zig, args.roundtrip.resolve(), platforms)
+    if args.check:
+        known = (NATIVE / "natives.sha256").read_text().splitlines(keepends=True)
+        other = [line.split()[1] for line in hashes if line not in known]
+        print("FAIL other than in native/natives.sha256: " + ", ".join(other) if other else "ok   the same files as in native/natives.sha256")
+        return bool(other)
     return 0
 
 

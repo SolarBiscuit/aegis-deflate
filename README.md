@@ -52,7 +52,7 @@ The native libraries for all platforms are built on any one computer, with Pytho
 python3 native/build.py --zig <path of zig> --java-home <path of a JDK>
 ```
 
-The same sources give the same files, byte for byte; `build/natives/natives.sha256` has the hashes. The jar ends up in `build/libs`.
+The same sources give the same files, byte for byte. With `--check` the script compares them with [native/natives.sha256](native/natives.sha256). The jar ends up in `build/libs`.
 
 ## Licence
 

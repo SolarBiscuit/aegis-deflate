@@ -12,7 +12,12 @@ repositories {
     mavenCentral()
 }
 
+configurations {
+    console
+}
+
 dependencies {
+    console 'org.junit.platform:junit-platform-console-standalone:1.10.2'
     // Tests only. The library itself has no dependencies.
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -66,6 +71,19 @@ tasks.withType(AbstractArchiveTask).configureEach {
 tasks.withType(Jar).configureEach {
     from('LICENSE') { into 'META-INF' }
     from('licenses') { into 'META-INF/licenses' }
+}
+
+// Everything that another computer needs to test the finished jar with nothing but Java. RunTests says how.
+tasks.register('testKit', Sync) {
+    into layout.buildDirectory.dir('testkit')
+    from(tasks.named('jar')) { rename { 'aegis-deflate.jar' } }
+    from(configurations.console) { rename { 'junit.jar' } }
+    from(sourceSets.test.output) { into 'tests' }
+    from(layout.buildDirectory.dir('natives')) {
+        exclude 'natives.sha256', '.work', '.state'
+        into 'native'
+    }
+    from(layout.buildDirectory.dir('roundtrip')) { into 'native' }
 }
 
 tasks.named('test', Test).configure {
