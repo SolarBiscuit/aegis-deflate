@@ -1,0 +1,31 @@
+# Whitelist: ignore everything, then re-include what is needed to build, test and license the library.
+/*
+
+!/.gitignore
+!/.gitattributes
+!/.github/
+
+# Gradle build
+!/*.gradle
+!/gradle.properties
+!/gradlew
+!/gradlew.bat
+!/gradle/
+
+# Java sources and tests, C layer, vendored libdeflate, native build scripts
+!/src/
+!/native/
+
+# Licences and the two public documents
+!/LICENSE
+!/licenses/
+!/README.md
+!/CHANGELOG.md
+
+# Never commit build output or editor files
+**/build/
+**/out/
+**/.zig-cache/
+**/zig-out/
+*.iml
+.idea/

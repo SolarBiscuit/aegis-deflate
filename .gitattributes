@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary
+*.dll binary
+*.so binary
+*.dylib binary
+# Vendored sources stay byte for byte as upstream ships them (their hashes are checked)
+native/third_party/** -text
