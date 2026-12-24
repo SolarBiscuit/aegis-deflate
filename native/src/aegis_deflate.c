@@ -91,43 +91,43 @@ API int64_t aegis_deflate_zlib_decompress(int64_t decompressor, const void *in, 
 
 #define JNI(type, name) JNIEXPORT type JNICALL Java_io_github_solarbiscuit_aegis_deflate_JniCalls_##name
 
-JNI(jint, abi)(JNIEnv *env, jclass cls)
+JNI(jint, abi0)(JNIEnv *env, jclass cls)
 {
 	(void)env, (void)cls;
 	return aegis_deflate_abi();
 }
 
-JNI(jlong, newCompressor)(JNIEnv *env, jclass cls, jint level)
+JNI(jlong, newCompressor0)(JNIEnv *env, jclass cls, jint level)
 {
 	(void)env, (void)cls;
 	return aegis_deflate_new_compressor(level);
 }
 
-JNI(jlong, newDecompressor)(JNIEnv *env, jclass cls)
+JNI(jlong, newDecompressor0)(JNIEnv *env, jclass cls)
 {
 	(void)env, (void)cls;
 	return aegis_deflate_new_decompressor();
 }
 
-JNI(void, freeCompressor)(JNIEnv *env, jclass cls, jlong compressor)
+JNI(void, freeCompressor0)(JNIEnv *env, jclass cls, jlong compressor)
 {
 	(void)env, (void)cls;
 	aegis_deflate_free_compressor(compressor);
 }
 
-JNI(void, freeDecompressor)(JNIEnv *env, jclass cls, jlong decompressor)
+JNI(void, freeDecompressor0)(JNIEnv *env, jclass cls, jlong decompressor)
 {
 	(void)env, (void)cls;
 	aegis_deflate_free_decompressor(decompressor);
 }
 
-JNI(jlong, compress)(JNIEnv *env, jclass cls, jlong compressor, jlong in, jlong in_len, jlong out, jlong capacity)
+JNI(jlong, compress0)(JNIEnv *env, jclass cls, jlong compressor, jlong in, jlong in_len, jlong out, jlong capacity)
 {
 	(void)env, (void)cls;
 	return aegis_deflate_zlib_compress(compressor, (const void *)(intptr_t)in, in_len, (void *)(intptr_t)out, capacity);
 }
 
-JNI(jlong, decompress)(JNIEnv *env, jclass cls, jlong decompressor, jlong in, jlong in_len, jlong out, jlong expected)
+JNI(jlong, decompress0)(JNIEnv *env, jclass cls, jlong decompressor, jlong in, jlong in_len, jlong out, jlong expected)
 {
 	(void)env, (void)cls;
 	return aegis_deflate_zlib_decompress(decompressor, (const void *)(intptr_t)in, in_len, (void *)(intptr_t)out, expected);
@@ -141,14 +141,14 @@ static char *at(JNIEnv *env, jobject buffer, jlong offset)
 	return base == NULL || offset < 0 ? NULL : base + offset;
 }
 
-JNI(jlong, compressBuffers)(JNIEnv *env, jclass cls, jlong compressor, jobject in, jlong in_offset, jlong in_len,
+JNI(jlong, compressBuffers0)(JNIEnv *env, jclass cls, jlong compressor, jobject in, jlong in_offset, jlong in_len,
 			    jobject out, jlong out_offset, jlong capacity)
 {
 	(void)cls;
 	return aegis_deflate_zlib_compress(compressor, at(env, in, in_offset), in_len, at(env, out, out_offset), capacity);
 }
 
-JNI(jlong, decompressBuffers)(JNIEnv *env, jclass cls, jlong decompressor, jobject in, jlong in_offset, jlong in_len,
+JNI(jlong, decompressBuffers0)(JNIEnv *env, jclass cls, jlong decompressor, jobject in, jlong in_offset, jlong in_len,
 			      jobject out, jlong out_offset, jlong expected)
 {
 	(void)cls;

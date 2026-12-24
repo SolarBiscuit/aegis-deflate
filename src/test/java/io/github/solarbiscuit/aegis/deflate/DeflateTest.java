@@ -65,7 +65,7 @@ class DeflateTest {
         try (Stream<Path> files = Files.list(folder)) {
             for (Path file : files.filter(f -> f.toString().endsWith(".class")).toList()) {
                 String name = file.getFileName().toString().replace(".class", "");
-                if (!name.equals("package-info") && Modifier.isPublic(Class.forName(Deflate.class.getPackageName() + "." + name).getModifiers())) {
+                if (!name.equals("package-info") && Modifier.isPublic(Class.forName(Deflate.class.getPackageName() + "." + name, false, Deflate.class.getClassLoader()).getModifiers())) {
                     found.add(name);
                 }
             }

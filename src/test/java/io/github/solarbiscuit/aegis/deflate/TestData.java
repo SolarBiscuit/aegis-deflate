@@ -1,6 +1,9 @@
 package io.github.solarbiscuit.aegis.deflate;
 
 import java.io.ByteArrayOutputStream;
+import java.lang.reflect.Field;
+import java.nio.Buffer;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Random;
@@ -14,9 +17,34 @@ final class TestData {
     private TestData() {
     }
 
-    /** Every backend that can run here. New backends are added here and get all contract tests. */
+    /** Every backend that can run here: all of them get all contract tests. {@link LoadedBackendTest} checks that none is missing. */
+    private static final List<DeflateBackend> BACKENDS = Stream.of("java", "jni", "ffm")
+            .map(NativeLoader::choose)
+            .map(NativeLoader.Choice::backend)
+            .distinct() // a native backend that does not load ends at the one for Java
+            .toList();
+
     static Stream<DeflateBackend> backends() {
-        return Stream.of(JavaBackend.INSTANCE);
+        return BACKENDS.stream();
+    }
+
+    /** The address of a direct buffer's memory, read in the way that the running Java version still allows. */
+    static long address(ByteBuffer direct) {
+        try {
+            if (Runtime.version().feature() >= 22) {
+                Class<?> segment = Class.forName("java.lang.foreign.MemorySegment");
+                Object memory = segment.getMethod("ofBuffer", Buffer.class).invoke(null, direct);
+                return (long) segment.getMethod("address").invoke(memory);
+            }
+            Class<?> type = Class.forName("sun.misc.Unsafe");
+            Field field = type.getDeclaredField("theUnsafe");
+            field.setAccessible(true);
+            Object unsafe = field.get(null);
+            long offset = (long) type.getMethod("objectFieldOffset", Field.class).invoke(unsafe, Buffer.class.getDeclaredField("address"));
+            return (long) type.getMethod("getLong", Object.class, long.class).invoke(unsafe, direct, offset) + direct.position();
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 
     static byte[] text(int length) {

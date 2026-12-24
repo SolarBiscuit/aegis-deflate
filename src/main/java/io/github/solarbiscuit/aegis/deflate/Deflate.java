@@ -2,11 +2,19 @@ package io.github.solarbiscuit.aegis.deflate;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 
 /**
  * Entry point. Picks the fastest backend that works on this system, once, on first use.
+ *
+ * <p>System properties, read at that moment:
+ * <ul>
+ * <li>{@code aegis.deflate.backend}: {@code ffm}, {@code jni} or {@code java}. Uses only this one, or Java if it does not work.</li>
+ * <li>{@code aegis.deflate.dir}: the folder for the native library, instead of the user's cache folder. Nobody else may be able to write to it.</li>
+ * <li>{@code aegis.deflate.library}: a library file to use instead of the bundled one.</li>
+ * </ul>
+ *
+ * <p>Java 24 and newer print a warning when a library uses native code. {@code --enable-native-access=ALL-UNNAMED} turns it off.
  *
  * <pre>{@code
  * try (DeflateContext ctx = Deflate.createContext(Deflate.DEFAULT_LEVEL)) {
@@ -31,15 +39,7 @@ public final class Deflate {
 
     /** Holds the choice: class initialisation makes it happen once, whichever thread comes first. */
     private static final class Holder {
-        static final DeflateBackend BACKEND = JavaBackend.INSTANCE;
-        static final LoadReport REPORT = new LoadReport("java", platform(), notBuiltYet());
-
-        private static Map<String, String> notBuiltYet() {
-            Map<String, String> failures = new LinkedHashMap<>();
-            failures.put("ffm", "this build has no native libraries");
-            failures.put("jni", "this build has no native libraries");
-            return failures;
-        }
+        static final NativeLoader.Choice CHOICE = NativeLoader.choose();
     }
 
     /**
@@ -49,7 +49,7 @@ public final class Deflate {
      * @return always the same backend
      */
     public static DeflateBackend backend() {
-        return Holder.BACKEND;
+        return Holder.CHOICE.backend();
     }
 
     /**
@@ -75,8 +75,7 @@ public final class Deflate {
         if (length < 0) {
             throw new IllegalArgumentException("negative length: " + length);
         }
-        // libdeflate's worst case: 5 bytes for every stored block of at least 5,000 bytes, 2 bytes header, 4 bytes checksum.
-        long bound = length + 5L * Math.max((length + 4999L) / 5000, 1) + 6;
+        long bound = zlibBoundOf(length);
         if (bound > Integer.MAX_VALUE) {
             throw new IllegalArgumentException("too large for one buffer: " + length);
         }
@@ -89,7 +88,12 @@ public final class Deflate {
      * @return the report
      */
     public static LoadReport loadReport() {
-        return Holder.REPORT;
+        return Holder.CHOICE.report();
+    }
+
+    /** libdeflate's worst case: 5 bytes for every stored block of at least 5,000 bytes, 2 bytes header, 4 bytes checksum. */
+    static long zlibBoundOf(long length) {
+        return length + 5L * Math.max((length + 4999L) / 5000, 1) + 6;
     }
 
     static int checkLevel(int level) {
@@ -97,23 +101,6 @@ public final class Deflate {
             throw new IllegalArgumentException("level " + level + " is not in " + MIN_LEVEL + " to " + MAX_LEVEL);
         }
         return level;
-    }
-
-    /** Names this system the way the bundled libraries are named, for example {@code linux_x86_64}. */
-    private static String platform() {
-        String os = System.getProperty("os.name", "?");
-        String arch = System.getProperty("os.arch", "?");
-        String osLower = os.toLowerCase(Locale.ROOT);
-        String osKey = osLower.startsWith("windows") ? "windows"
-                : osLower.startsWith("linux") ? "linux"
-                : osLower.startsWith("mac") ? "macos"
-                : null;
-        String archKey = switch (arch.toLowerCase(Locale.ROOT)) {
-            case "amd64", "x86_64" -> "x86_64";
-            case "aarch64", "arm64" -> "aarch64";
-            default -> null;
-        };
-        return osKey == null || archKey == null ? "unsupported: " + os + "/" + arch : osKey + "_" + archKey;
     }
 
     /** What happened when the backend was chosen. */
@@ -138,18 +125,18 @@ public final class Deflate {
         }
 
         /**
-         * The system as the library sees it.
+         * The system as the library sees it, or the bundled library in use.
          *
-         * @return for example {@code "linux_x86_64"}, or {@code "unsupported: "} with the system's own names
+         * @return for example {@code "linux_x86_64"} or {@code "linux_x86_64_musl"}, or {@code "unsupported: "} with the system's own names
          */
         public String platform() {
             return this.platform;
         }
 
         /**
-         * The backends that were tried and not used, in the order they were tried.
+         * The backends that are not used although they would have been preferred, in that order. A setting that could not be followed is listed too.
          *
-         * @return backend name to reason; empty if the first one worked. Cannot be changed
+         * @return name to reason; empty if the first one worked. Cannot be changed
          */
         public Map<String, String> failures() {
             return this.failures;

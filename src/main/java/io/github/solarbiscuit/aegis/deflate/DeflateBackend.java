@@ -1,11 +1,11 @@
 package io.github.solarbiscuit.aegis.deflate;
 
 /** An implementation and what it can do. Safe to use from any thread. */
-public sealed interface DeflateBackend permits JavaBackend {
+public sealed interface DeflateBackend permits JavaBackend, NativeBackend {
     /**
      * A name for people.
      *
-     * @return for example {@code "java.util.zip"}
+     * @return for example {@code "libdeflate 1.27 (JNI)"} or {@code "java.util.zip"}
      */
     String name();
 

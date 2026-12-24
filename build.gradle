@@ -25,6 +25,20 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs += ['-Xlint:all', '-Werror']
 }
 
+// The native libraries are built by native/build.py. A jar without them works too, with java.util.zip.
+tasks.named('processResources', ProcessResources).configure {
+    def natives = layout.buildDirectory.dir('natives')
+    from(natives) {
+        exclude 'natives.sha256', '.work', '.state'
+        into 'META-INF/native/aegis-deflate'
+    }
+    doFirst {
+        if (!natives.get().file('natives.sha256').asFile.isFile()) {
+            logger.warn('No native libraries: run native/build.py first. This build only has java.util.zip.')
+        }
+    }
+}
+
 tasks.named('javadoc', Javadoc).configure {
     options.encoding = 'UTF-8'
     options.addBooleanOption('Xdoclint:all', true)

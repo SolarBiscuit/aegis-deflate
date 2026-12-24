@@ -18,6 +18,7 @@ import java.util.zip.DataFormatException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -73,6 +74,7 @@ class ContractTest {
 
     @ParameterizedTest
     @MethodSource("io.github.solarbiscuit.aegis.deflate.TestData#backends")
+    @Tag("large")
     void c2_theBoundFitsLargeData(DeflateBackend backend) {
         for (int length : new int[] {1 << 20, 4 << 20, 16 << 20}) {
             byte[] data = TestData.random(length);
@@ -251,9 +253,21 @@ class ContractTest {
 
     @ParameterizedTest
     @MethodSource("io.github.solarbiscuit.aegis.deflate.TestData#backends")
-    void c11_rawAddressesOnlyWhereSupported(DeflateBackend backend) {
+    void c11_rawAddressesOnlyWhereSupported(DeflateBackend backend) throws DataFormatException {
         try (DeflateContext ctx = backend.createContext(6)) {
             if (backend.supportsRawAddresses()) {
+                byte[] data = TestData.text(3000);
+                ByteBuffer in = ByteBuffer.allocateDirect(3000).put(0, data);
+                ByteBuffer packed = ByteBuffer.allocateDirect(Deflate.zlibBound(3000) + 50);
+                ByteBuffer back = ByteBuffer.allocateDirect(3001);
+                int size = ctx.zlibCompressAddress(TestData.address(in), 3000, TestData.address(packed), packed.capacity());
+                assertTrue(size > 0 && size < 3000);
+                assertEquals(0, ctx.zlibCompressAddress(TestData.address(in), 3000, TestData.address(back), size - 1));
+                back.put(3000, GUARD);
+                assertEquals(size, ctx.zlibDecompressAddress(TestData.address(packed), packed.capacity(), TestData.address(back), 3000));
+                assertEquals(ByteBuffer.wrap(data), back.slice(0, 3000));
+                assertEquals(GUARD, back.get(3000));
+                assertThrows(DataFormatException.class, () -> ctx.zlibDecompressAddress(TestData.address(packed), size, TestData.address(back), 2999));
                 assertThrows(IllegalArgumentException.class, () -> ctx.zlibCompressAddress(0, 1, 0, 0));
                 assertThrows(IllegalArgumentException.class, () -> ctx.zlibCompressAddress(0, -1, 0, 0));
                 assertThrows(IllegalArgumentException.class, () -> ctx.zlibDecompressAddress(0, 0, 0, 1));

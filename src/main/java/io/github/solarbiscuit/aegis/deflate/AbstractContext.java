@@ -6,7 +6,7 @@ import java.util.Objects;
 import java.util.zip.DataFormatException;
 
 /** Everything the backends have in common: argument checks, buffer positions, closing and counting. */
-abstract sealed class AbstractContext implements DeflateContext permits JavaContext {
+abstract sealed class AbstractContext implements DeflateContext permits JavaContext, NativeContext {
     private final int level;
     private boolean closed;
 
@@ -15,7 +15,7 @@ abstract sealed class AbstractContext implements DeflateContext permits JavaCont
         NativeCounters.countCreated();
     }
 
-    /** Compresses between position and limit of both. May move the positions: the buffers are private to the call. */
+    /** Compresses between position and limit of both. Not necessarily direct. May move the positions: the buffers are private to the call. */
     abstract int compress(ByteBuffer src, ByteBuffer dst);
 
     /** Decompresses into {@code dst}, whose remaining space is the expected length. May move the positions. */

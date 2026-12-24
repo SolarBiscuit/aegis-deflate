@@ -2,7 +2,7 @@
 
 Fast zlib compression for Java 17, 21 and 25, built on [libdeflate](https://github.com/ebiggers/libdeflate).
 
-> **In development. There is nothing to download yet.** The API runs on `java.util.zip`. The native libraries can be built, but Java does not use them yet. This page describes the goal.
+> **In development. There is nothing to download yet.** It works on Linux x86-64. The other systems are built but not tested yet. This page describes the goal.
 
 ## Goal
 
@@ -15,6 +15,18 @@ Fast zlib compression for Java 17, 21 and 25, built on [libdeflate](https://gith
 Not included, on purpose: encryption, streams, and pooling.
 
 It is written for [Aegis](https://github.com/SolarBiscuit/Aegis), networking fixes for Minecraft servers, and meant for any Java program.
+
+## Native access
+
+- The library is copied from the jar to the user's cache folder (`~/.cache/aegis-deflate`, `%LOCALAPPDATA%\aegis-deflate` or `~/Library/Caches/aegis-deflate`) and loaded from there.
+- Java 24 and newer print a warning when a library uses native code. `--enable-native-access=ALL-UNNAMED` turns it off.
+- `Deflate.loadReport()` says in one line what is in use, and why something better is not.
+
+| System property | Meaning |
+|---|---|
+| `aegis.deflate.backend` | `ffm`, `jni` or `java`: use only this one, or Java if it does not work |
+| `aegis.deflate.dir` | Folder for the native library. Nobody else may be able to write to it |
+| `aegis.deflate.library` | A library file to use instead of the bundled one |
 
 ## Building
 
