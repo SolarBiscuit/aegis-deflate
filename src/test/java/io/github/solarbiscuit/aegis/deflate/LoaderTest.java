@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -20,6 +21,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -39,6 +41,37 @@ class LoaderTest {
     void folders() throws IOException {
         this.home = Files.createDirectory(this.temp.resolve("home"));
         this.scratch = Files.createDirectory(this.temp.resolve("tmp"));
+    }
+
+    /** What Windows still holds a moment after a program has ended, for example because the virus scanner looks at a new library. */
+    @AfterEach
+    void windowsLetsGo() throws IOException, InterruptedException {
+        for (Path file : WINDOWS ? files(this.temp) : List.<Path>of()) {
+            patiently(() -> Files.deleteIfExists(file));
+        }
+    }
+
+    private interface Action {
+        void run() throws IOException;
+    }
+
+    private static void patiently(Action action) throws IOException, InterruptedException {
+        long start = System.nanoTime();
+        while (true) {
+            long waited = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+            try {
+                action.run();
+                if (waited > 0) {
+                    System.out.println("note: Windows let go of a file after " + waited + " ms");
+                }
+                return;
+            } catch (FileSystemException e) {
+                if (!WINDOWS || waited > 20_000) {
+                    throw e;
+                }
+                Thread.sleep(50);
+            }
+        }
     }
 
     private Process start(List<String> options, String... arguments) throws IOException {
@@ -107,7 +140,7 @@ class LoaderTest {
         Path file = files(this.home).get(0);
         byte[] good = Files.readAllBytes(file);
         for (byte[] bad : new byte[][] {new byte[0], "not a library".getBytes(StandardCharsets.US_ASCII), changed(good)}) {
-            Files.write(file, bad);
+            patiently(() -> Files.write(file, bad));
             assertNative(run());
             assertArrayEquals(good, Files.readAllBytes(file));
         }

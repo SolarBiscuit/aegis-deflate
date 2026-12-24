@@ -141,6 +141,10 @@ public final class RunTests {
         String name = "Java " + feature + mode.name + ": " + successful + " passed, " + count(done.text, "failed") + " failed, " + count(done.text, "aborted") + " skipped, "
                 + TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - start) + " s";
         boolean good = done.code == 0 && successful >= AT_LEAST;
+        List<String> notes = done.text.lines().filter(line -> line.startsWith("note: ")).toList();
+        if (!notes.isEmpty()) {
+            name += "; " + notes.size() + " notes, first and last: " + notes.get(0).substring(6) + ", " + notes.get(notes.size() - 1).substring(6);
+        }
         return new Result(good, good ? name : name + System.lineSeparator() + done.text);
     }
 
