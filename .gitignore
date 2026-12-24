@@ -27,5 +27,6 @@
 **/out/
 **/.zig-cache/
 **/zig-out/
+**/__pycache__/
 *.iml
 .idea/

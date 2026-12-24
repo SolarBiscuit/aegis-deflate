@@ -5,4 +5,5 @@ Newest first. Versions follow [semantic versioning](https://semver.org); before 
 ## Unreleased
 
 - The public API: `Deflate`, `DeflateBackend`, `DeflateContext`, `NativeCounters`.
-- A backend on `java.util.zip` that works on every system. There are no native libraries yet, so it is not faster than Java itself.
+- A backend on `java.util.zip` that works on every system. It is not faster than Java itself.
+- The native library for eight platforms, built from libdeflate 1.27 by `native/build.py`. Java does not use it yet.
