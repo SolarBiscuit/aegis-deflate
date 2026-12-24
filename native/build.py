@@ -4,6 +4,7 @@
     python3 native/build.py [--zig PATH] [--java-home DIR] [--out DIR] [platform ...]
 
 Needs Zig 0.17.1 (https://ziglang.org/download) and any JDK, for jni.h. Writes build/natives/<platform>/<library> and build/natives/natives.sha256.
+Compiles libdeflate's original sources; for x86-64 a copy gets one hint for the compiler (HINT_AFTER).
 Stops if a libdeflate source file is not the original, or if a finished library exports or needs anything that is not listed here.
 """
 import argparse
@@ -26,6 +27,20 @@ SOURCES = [NATIVE / "src" / "aegis_deflate.c"] + [LIBDEFLATE / "lib" / name for 
 # libdeflate marks its functions as exported. This empties the mark, so that -fvisibility=hidden decides, without changing its sources.
 # Our own files write __visibility__, which stays as it is.
 VISIBILITY = "-Dvisibility(x)="
+# A hint for the compiler, given to a copy of the file while building for x86-64; it changes no result. In the loop that searches for matches nearly
+# every candidate is a miss. LLVM cannot know that, puts the code for a hit in the way and jumps twice per miss, where gcc jumps once. Without the hint,
+# level 9 takes about 12 % longer than with gcc, with it about 7 % (Bench/native/yardstick.sh). Not measured on ARM, so not used there.
+HINT_FILE = "hc_matchfinder.h"
+HINT_BEFORE = """			if ((load_u32_unaligned(matchptr + best_len - 3) ==
+			     load_u32_unaligned(in_next + best_len - 3)) &&
+			    (load_u32_unaligned(matchptr) ==
+			     load_u32_unaligned(in_next)))
+"""
+HINT_AFTER = """			if (unlikely((load_u32_unaligned(matchptr + best_len - 3) ==
+				      load_u32_unaligned(in_next + best_len - 3)) &&
+				     (load_u32_unaligned(matchptr) ==
+				      load_u32_unaligned(in_next))))
+"""
 GLIBC = "2.17"  # nothing newer is used; CentOS 7 and later
 
 # Zig's macOS linker exports these two itself. Harmless: macOS looks symbols up per library.
@@ -59,6 +74,18 @@ def check_sources():
         sys.exit("FAIL not the original libdeflate sources: " + ", ".join(wrong))
 
 
+def with_hint(work):
+    """Copies libdeflate and adds the hint to the copy."""
+    copy = work / "libdeflate"
+    shutil.copytree(LIBDEFLATE, copy)
+    file = copy / "lib" / HINT_FILE
+    text = file.read_bytes().decode()
+    if text.count(HINT_BEFORE) != 1:
+        sys.exit("FAIL %s: the place for the hint is not there exactly once; look at HINT_BEFORE in build.py" % HINT_FILE)
+    file.write_bytes(text.replace(HINT_BEFORE, HINT_AFTER).encode())
+    return copy
+
+
 def link_flags(platform, exports, work):
     if platform.startswith("linux"):
         script = work / "exports.map"
@@ -90,26 +117,32 @@ def build(platform, zig, jni, out, exports):
     for path in (folder, work):
         shutil.rmtree(path, ignore_errors=True)
         path.mkdir(parents=True)
+    x86 = "x86_64" in platform
+    libdeflate = with_hint(work) if x86 else LIBDEFLATE
+    sources = [libdeflate / path.relative_to(LIBDEFLATE) if path.is_relative_to(LIBDEFLATE) else path for path in SOURCES]
     command = [zig, "cc", "-target", target, "-mcpu=baseline", "-shared", "-fPIC", "-std=gnu11", "-O2", "-DNDEBUG", "-g0", "-s",
-               "-fvisibility=hidden", VISIBILITY, "-fno-sanitize=undefined", "-ffunction-sections", "-fdata-sections", "-Wall", "-Werror",
-               "-I", NATIVE / "src", "-isystem", jni, "-I", LIBDEFLATE]
+               "-fvisibility=hidden", VISIBILITY, "-fno-sanitize=undefined", "-Wall", "-Werror",
+               "-I", NATIVE / "src", "-isystem", jni, "-I", libdeflate]
     if platform.startswith("macos"):
         command.append("-mno-outline")  # as upstream: outlining slows the compressor down
     else:
         # Zig keeps frame pointers and unrolls loops, gcc's -O2 does neither. Without these two, compressing 16 KiB and more takes up to 9 % longer
         # than with gcc (measured on x86-64). Apple's ABI wants the frame pointers.
         command += ["-fomit-frame-pointer", "-fno-unroll-loops"]
-    if platform.endswith("x86_64") or platform.endswith("x86_64_musl"):
+    if x86:
         # Better order and choice of instructions for CPUs of the last ten years, without using newer ones; what comes out still runs on every x86-64 CPU.
-        # Without these two, level 6 takes up to 5 % longer and level 9 up to 20 % (Bench/native/yardstick.sh). Not measured on ARM, so not used there.
+        # Without these two, level 6 takes up to 5 % longer and level 9 up to 35 % (Bench/native/yardstick.sh). Not measured on ARM, so not used there.
         # Do not write -mtune=haswell: Zig takes that for -mcpu, and the library would crash on older CPUs. too_new() watches over it.
         command += ["-Xclang", "-tune-cpu", "-Xclang", "haswell", "-mllvm", "-disable-lsr"]
+    else:
+        # Lets the linker drop unused functions, 1 KB in all. On x86-64 it costs 1 to 2 % of speed, up to 5 % at 256 bytes; not measured on ARM.
+        command += ["-ffunction-sections", "-fdata-sections"]
     if platform.startswith("windows"):
         command.remove("-fPIC")  # always the case there
     newer = too_new(command, platform)
     if newer:
         return platform, None, "would need a newer CPU: " + ", ".join(newer)
-    command += link_flags(platform, exports, work) + SOURCES + ["-o", folder / name]
+    command += link_flags(platform, exports, work) + sources + ["-o", folder / name]
     done = subprocess.run([str(part) for part in command], capture_output=True, text=True)
     if done.returncode or not (folder / name).is_file():
         return platform, None, "does not build:\n" + (done.stderr or done.stdout)

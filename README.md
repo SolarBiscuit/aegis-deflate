@@ -22,10 +22,10 @@ Against `java.util.zip`, on Minecraft chunk data (Ryzen 5 5600X, Linux, Java 25)
 
 | Size | Compress, level 1 | Level 6 | Level 9 | Decompress |
 |---|---|---|---|---|
-| 256 bytes | 1.4x | 1.3x | 1.3x | 1.3x |
-| 4 KiB | 2.7x | 3.1x | 4.1x | 2.2x |
-| 64 KiB | 2.9x | 4.0x | 11x | 3.0x |
-| 1 MiB | 2.8x | 4.2x | 12x | 3.2x |
+| 256 bytes | 1.4x | 1.4x | 1.3x | 1.3x |
+| 4 KiB | 2.7x | 3.2x | 4.5x | 2.2x |
+| 64 KiB | 2.8x | 4.1x | 12x | 3.0x |
+| 1 MiB | 2.8x | 4.0x | 12x | 3.2x |
 
 The compressed size is about the same (within 1 % at level 6). With native addresses, a call creates no Java objects. Levels 10 to 12 compress a little better, but are slow and
 take 8.6 MiB per context: use them for files, not for packets.
