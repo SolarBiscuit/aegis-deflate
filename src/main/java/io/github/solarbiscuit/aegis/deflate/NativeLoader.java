@@ -87,7 +87,7 @@ final class NativeLoader {
         }
         String platform = platform();
         List<Library> libraries = libraries(platform, failures);
-        for (String kind : List.of("ffm", "jni")) {
+        for (String kind : List.of("jni", "ffm")) { // equally fast, but JNI is ready in a third of the time
             if (only != null && !only.equals(kind)) {
                 failures.put(kind, "switched off by " + BACKEND + "=" + only);
             } else if (kind.equals("ffm") && Runtime.version().feature() < 22) {

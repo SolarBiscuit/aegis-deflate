@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 /** The fallback hides failures, so this says which backends have to be here. */
 class LoadedBackendTest {
     /** Set by the runs that switch native code off, or choose a backend: what {@link Deflate#backend()} must be. */
-    private static final String EXPECTED = System.getProperty("aegis.test.backend", Runtime.version().feature() >= 22 ? "ffm" : "jni");
+    private static final String EXPECTED = System.getProperty("aegis.test.backend", "jni");
 
     @Test
     void theExpectedBackendIsInUse() {

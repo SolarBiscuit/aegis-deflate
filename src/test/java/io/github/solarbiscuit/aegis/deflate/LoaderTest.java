@@ -27,7 +27,7 @@ import org.junit.jupiter.api.io.TempDir;
 class LoaderTest {
     private static final boolean WINDOWS = System.getProperty("os.name").startsWith("Windows");
     private static final boolean FFM = Runtime.version().feature() >= 22;
-    private static final String NATIVE = "aegis-deflate: " + (FFM ? "ffm" : "jni") + " on ";
+    private static final String NATIVE = "aegis-deflate: jni on ";
 
     @TempDir
     Path temp;
@@ -41,7 +41,7 @@ class LoaderTest {
     }
 
     private Process start(List<String> options, String... arguments) throws IOException {
-        List<String> command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Xmx128m", "-Xshare:auto",
+        List<String> command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Xmx128m", "-Xshare:auto", "-XX:-UsePerfData",
                 "-cp", System.getProperty("java.class.path"), "-Duser.home=" + this.home, "-Djava.io.tmpdir=" + this.scratch));
         command.addAll(options);
         command.add(LoaderProbe.class.getName());
@@ -55,7 +55,8 @@ class LoaderTest {
     }
 
     private static List<String> finish(Process process) throws IOException, InterruptedException {
-        List<String> lines = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).lines().toList();
+        List<String> lines = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).lines()
+                .filter(line -> line.startsWith("aegis-deflate: ")).toList(); // Java sometimes prints warnings of its own here
         assertTrue(process.waitFor(60, TimeUnit.SECONDS));
         assertEquals(0, process.exitValue(), "a JVM ended badly; its output is next to the test's folder: " + lines);
         return lines;
@@ -203,7 +204,7 @@ class LoaderTest {
         assumeTrue(Runtime.version().feature() >= 24);
         String report = run("--illegal-native-access=deny");
         assertTrue(report.startsWith("aegis-deflate: java on "), report);
-        assertTrue(report.contains("ffm not used: this JVM does not allow native code here; allow it with --enable-native-access=ALL-UNNAMED; jni not used: this"), report);
+        assertTrue(report.contains("jni not used: this JVM does not allow native code here; allow it with --enable-native-access=ALL-UNNAMED; ffm not used: this"), report);
         assertNative(run("--illegal-native-access=deny", "--enable-native-access=ALL-UNNAMED"));
     }
 
@@ -235,7 +236,7 @@ class LoaderTest {
     /** Fifty times two programs that start together, always with an empty cache folder. */
     @Test
     void twoProgramsAtOnce() {
-        assertFalse(IntStream.range(0, 50).parallel().mapToObj(i -> {
+        assertEquals(List.of(), IntStream.range(0, 50).parallel().mapToObj(i -> {
             try {
                 Path folder = this.temp.resolve("race" + i);
                 List<String> option = List.of("-Daegis.deflate.dir=" + folder);
@@ -247,6 +248,6 @@ class LoaderTest {
             } catch (IOException | InterruptedException e) {
                 throw new AssertionError(e);
             }
-        }).flatMap(List::stream).anyMatch(report -> !report.startsWith(NATIVE)));
+        }).flatMap(List::stream).filter(report -> !report.startsWith(NATIVE)).toList());
     }
 }

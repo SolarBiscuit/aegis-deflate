@@ -7,14 +7,28 @@ Fast zlib compression for Java 17, 21 and 25, built on [libdeflate](https://gith
 ## Goal
 
 - **One small jar, no dependencies.** libdeflate for Linux (glibc and musl), Windows and macOS, on x86-64 and ARM64.
-- **Works everywhere.** One native library per platform, called through JNI on Java 17 to 21 and through JNI or the Foreign Function & Memory API on Java 22
-  and newer. Where native code cannot run, `java.util.zip` takes over.
+- **Works everywhere.** One native library per platform, called through JNI, or through the Foreign Function & Memory API on Java 22 and newer if JNI
+  fails. Where native code cannot run, `java.util.zip` takes over.
 - **One behaviour.** The same rules for sizes, errors and damaged data on every backend.
 - **For whole buffers.** Native addresses, `ByteBuffer` and `byte[]`.
 
 Not included, on purpose: encryption, streams, and pooling.
 
 It is written for [Aegis](https://github.com/SolarBiscuit/Aegis), networking fixes for Minecraft servers, and meant for any Java program.
+
+## Speed
+
+Against `java.util.zip`, on Minecraft chunk data (Ryzen 5 5600X, Linux, Java 25). Other systems have not been measured yet.
+
+| Size | Compress, level 1 | Level 6 | Level 9 | Decompress |
+|---|---|---|---|---|
+| 256 bytes | 1.4x | 1.3x | 1.3x | 1.3x |
+| 4 KiB | 2.7x | 3.1x | 4.1x | 2.2x |
+| 64 KiB | 2.9x | 4.0x | 11x | 3.0x |
+| 1 MiB | 2.8x | 4.2x | 12x | 3.2x |
+
+The compressed size is about the same (within 1 % at level 6). With native addresses, a call creates no Java objects. Levels 10 to 12 compress a little better, but are slow and
+take 8.6 MiB per context: use them for files, not for packets.
 
 ## Native access
 

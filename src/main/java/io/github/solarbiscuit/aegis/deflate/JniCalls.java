@@ -79,13 +79,27 @@ final class JniCalls extends NativeCalls {
         return decompress0(decompressor, in, inLength, out, expected);
     }
 
+    /**
+     * Java checks every access to a buffer, native code does not. Since Java 22 a buffer's memory can be freed by closing its arena: reading one byte here makes
+     * that an IllegalStateException instead of a crash.
+     */
+    private static void checkAlive(ByteBuffer buffer) {
+        if (buffer.hasRemaining()) {
+            buffer.get(buffer.position());
+        }
+    }
+
     @Override
     long compress(long compressor, ByteBuffer in, ByteBuffer out) {
+        checkAlive(in);
+        checkAlive(out);
         return compressBuffers0(compressor, in, in.position(), in.remaining(), out, out.position(), out.remaining());
     }
 
     @Override
     long decompress(long decompressor, ByteBuffer in, ByteBuffer out) {
+        checkAlive(in);
+        checkAlive(out);
         return decompressBuffers0(decompressor, in, in.position(), in.remaining(), out, out.position(), out.remaining());
     }
 }

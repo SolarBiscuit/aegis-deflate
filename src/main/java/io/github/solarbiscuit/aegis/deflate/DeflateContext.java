@@ -17,7 +17,8 @@ import java.util.zip.DataFormatException;
  * nothing is ever written behind the expected length.</li>
  * <li>Decompressing returns how many compressed bytes the stream took. Bytes after the stream are not an error. A caller
  * that does not want them compares the result with the source length.</li>
- * <li>Damaged streams and streams that ask for a preset dictionary are a {@code DataFormatException}. Running out of
+ * <li>Damaged streams and streams that ask for a preset dictionary are a {@code DataFormatException}. Native backends
+ * accept codes that the DEFLATE standard reserves if the checksum matches; {@code java.util.zip} does not. Running out of
  * memory is an {@link OutOfMemoryError}, never a {@code DataFormatException}.</li>
  * <li>After a 0 or an exception the bytes in the output are undefined.</li>
  * <li>Source and output must not overlap.</li>

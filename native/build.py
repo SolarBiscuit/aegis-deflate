@@ -70,6 +70,19 @@ def link_flags(platform, exports, work):
     return []  # Windows exports only what the source marks
 
 
+def too_new(command, platform):
+    """CPU features that these compiler flags allow everywhere, beyond what every CPU of the platform has. libdeflate's own checks at run time do not count."""
+    macros = subprocess.run([str(part) for part in command] + ["-dM", "-E", "-x", "c", os.devnull], capture_output=True, text=True).stdout.split()
+    if "__SIZEOF_POINTER__" not in macros:
+        return ["unknown, the compiler does not say"]
+    if platform.startswith("macos"):  # every Mac with macOS 11 has these
+        features = {"__AVX__", "__AVX2__", "__BMI__", "__BMI2__", "__LZCNT__"} if platform.endswith("x86_64") else set()
+    else:
+        features = {"__SSE3__", "__SSSE3__", "__SSE4_1__", "__SSE4_2__", "__POPCNT__", "__AVX__", "__AVX2__", "__BMI__", "__BMI2__", "__LZCNT__", "__ARM_FEATURE_CRC32",
+                    "__ARM_FEATURE_DOTPROD", "__ARM_FEATURE_ATOMICS", "__ARM_FEATURE_CRYPTO", "__ARM_FEATURE_SVE"}
+    return sorted(features & set(macros))
+
+
 def build(platform, zig, jni, out, exports):
     target, name = PLATFORMS[platform]
     folder = out / platform
@@ -86,8 +99,16 @@ def build(platform, zig, jni, out, exports):
         # Zig keeps frame pointers and unrolls loops, gcc's -O2 does neither. Without these two, compressing 16 KiB and more takes up to 9 % longer
         # than with gcc (measured on x86-64). Apple's ABI wants the frame pointers.
         command += ["-fomit-frame-pointer", "-fno-unroll-loops"]
+    if platform.endswith("x86_64") or platform.endswith("x86_64_musl"):
+        # Better order and choice of instructions for CPUs of the last ten years, without using newer ones; what comes out still runs on every x86-64 CPU.
+        # Without these two, level 6 takes up to 5 % longer and level 9 up to 20 % (Bench/native/yardstick.sh). Not measured on ARM, so not used there.
+        # Do not write -mtune=haswell: Zig takes that for -mcpu, and the library would crash on older CPUs. too_new() watches over it.
+        command += ["-Xclang", "-tune-cpu", "-Xclang", "haswell", "-mllvm", "-disable-lsr"]
     if platform.startswith("windows"):
         command.remove("-fPIC")  # always the case there
+    newer = too_new(command, platform)
+    if newer:
+        return platform, None, "would need a newer CPU: " + ", ".join(newer)
     command += link_flags(platform, exports, work) + SOURCES + ["-o", folder / name]
     done = subprocess.run([str(part) for part in command], capture_output=True, text=True)
     if done.returncode or not (folder / name).is_file():

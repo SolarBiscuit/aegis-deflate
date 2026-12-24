@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.ByteBuffer;
 import java.nio.ReadOnlyBufferException;
@@ -249,6 +250,25 @@ class ContractTest {
         assertThrows(IllegalStateException.class, () -> ctx.zlibDecompress(ByteBuffer.allocate(1), ByteBuffer.allocate(50), 5));
         assertThrows(IllegalStateException.class, () -> ctx.zlibCompressAddress(0, 0, 0, 0));
         assertThrows(IllegalStateException.class, () -> ctx.zlibDecompressAddress(0, 0, 0, 0));
+    }
+
+    @ParameterizedTest
+    @MethodSource("io.github.solarbiscuit.aegis.deflate.TestData#backends")
+    void c7_buffersOfClosedArenasAreRefused(DeflateBackend backend) throws ReflectiveOperationException {
+        assumeTrue(Runtime.version().feature() >= 22);
+        Class<?> arenas = Class.forName("java.lang.foreign.Arena");
+        Object arena = arenas.getMethod("ofShared").invoke(null);
+        Object memory = arenas.getMethod("allocate", long.class).invoke(arena, 1000L);
+        ByteBuffer dead = (ByteBuffer) Class.forName("java.lang.foreign.MemorySegment").getMethod("asByteBuffer").invoke(memory);
+        ByteBuffer alive = ByteBuffer.allocateDirect(1000);
+        try (DeflateContext ctx = backend.createContext(6)) {
+            assertTrue(ctx.zlibCompress(dead.duplicate(), alive.duplicate()) > 0, "works while the arena is open");
+            arenas.getMethod("close").invoke(arena);
+            assertThrows(IllegalStateException.class, () -> ctx.zlibCompress(dead.duplicate(), alive.duplicate()));
+            assertThrows(IllegalStateException.class, () -> ctx.zlibCompress(alive.duplicate(), dead.duplicate()));
+            assertThrows(IllegalStateException.class, () -> ctx.zlibDecompress(dead.duplicate(), alive.duplicate(), 1000));
+            assertThrows(IllegalStateException.class, () -> ctx.zlibDecompress(alive.duplicate(), dead.duplicate(), 1000));
+        }
     }
 
     @ParameterizedTest

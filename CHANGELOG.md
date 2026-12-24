@@ -7,6 +7,7 @@ Newest first. Versions follow [semantic versioning](https://semver.org); before 
 - The public API: `Deflate`, `DeflateBackend`, `DeflateContext`, `NativeCounters`.
 - A backend on `java.util.zip` that works on every system.
 - The native library for eight platforms, built from libdeflate 1.27 by `native/build.py`.
-- Java uses it: through JNI from Java 17 on, through the Foreign Function & Memory API from Java 22 on. Where neither works, `java.util.zip` takes over and
+- Java uses it through JNI, or on Java 22 and newer through the Foreign Function & Memory API if JNI fails. Where neither works, `java.util.zip` takes over and
   `Deflate.loadReport()` says why.
+- About 3 to 4 times as fast as `java.util.zip` at level 6 for data from 4 KiB up, 1.3 times at 256 bytes (Ryzen 5 5600X, Minecraft chunk data).
 - Settings: `aegis.deflate.backend`, `aegis.deflate.dir`, `aegis.deflate.library`.
