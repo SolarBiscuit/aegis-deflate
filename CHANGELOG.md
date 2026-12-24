@@ -4,4 +4,5 @@ Newest first. Versions follow [semantic versioning](https://semver.org); before 
 
 ## Unreleased
 
-- Design. No code yet.
+- The public API: `Deflate`, `DeflateBackend`, `DeflateContext`, `NativeCounters`.
+- A backend on `java.util.zip` that works on every system. There are no native libraries yet, so it is not faster than Java itself.

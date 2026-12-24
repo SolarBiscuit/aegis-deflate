@@ -2,7 +2,7 @@
 
 Fast zlib compression for Java 17, 21 and 25, built on [libdeflate](https://github.com/ebiggers/libdeflate).
 
-> **In design. There is nothing to download yet.** This page describes the goal, not a finished library.
+> **In development. There is nothing to download yet.** The API exists and runs on `java.util.zip`; the native libraries come next. This page describes the goal.
 
 ## Goal
 
@@ -15,6 +15,10 @@ Fast zlib compression for Java 17, 21 and 25, built on [libdeflate](https://gith
 Not included, on purpose: encryption, streams, and pooling.
 
 It is written for [Aegis](https://github.com/SolarBiscuit/Aegis), networking fixes for Minecraft servers, and meant for any Java program.
+
+## Building
+
+`./gradlew build`. Java 17 has to be installed, also if Gradle itself runs on a newer one. The jar ends up in `build/libs`.
 
 ## Licence
 
