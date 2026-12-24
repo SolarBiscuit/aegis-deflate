@@ -1,8 +1,10 @@
 # aegis-deflate
 
+[![CI](https://github.com/SolarBiscuit/aegis-deflate/actions/workflows/ci.yml/badge.svg)](https://github.com/SolarBiscuit/aegis-deflate/actions/workflows/ci.yml)
+
 Fast zlib compression for Java 17, 21 and 25, built on [libdeflate](https://github.com/ebiggers/libdeflate).
 
-> **In development. There is nothing to download yet.** It works on Linux x86-64. The other systems are built but not tested yet. This page describes the goal.
+> **In development. There is nothing to download yet.** The library works and is tested on all systems below, but its API can still change.
 
 ## Goal
 
@@ -15,6 +17,20 @@ Fast zlib compression for Java 17, 21 and 25, built on [libdeflate](https://gith
 Not included, on purpose: encryption, streams, and pooling.
 
 It is written for [Aegis](https://github.com/SolarBiscuit/Aegis), networking fixes for Minecraft servers, and meant for any Java program.
+
+## Tested systems
+
+Every push runs all tests with Java 17, 21 and 25 on:
+
+| | x86-64 | ARM64 |
+|---|---|---|
+| Linux (glibc 2.17 and newer) | Ubuntu 24.04 | Ubuntu 24.04 |
+| Alpine Linux (musl) | yes | yes |
+| Windows | Server 2025 | Windows 11 |
+| macOS | 15 | 26 |
+
+The native library alone is also tested on CentOS 7 and on an emulated x86-64 processor without AVX. The files are built for macOS 11 and newer, but older versions than the ones above
+are not tested. So far, all of these systems compress the same data to the same bytes. That is not a promise.
 
 ## Speed
 

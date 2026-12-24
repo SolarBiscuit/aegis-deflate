@@ -11,4 +11,5 @@ Newest first. Versions follow [semantic versioning](https://semver.org); before 
   `Deflate.loadReport()` says why.
 - About 3 to 4 times as fast as `java.util.zip` at level 6 for data from 4 KiB up, 1.3 times at 256 bytes (Ryzen 5 5600X, Minecraft chunk data).
 - `native/natives.sha256` lists the hashes of the native files, and `native/build.py --check` compares.
+- Tested by CI on Linux, Alpine, Windows and macOS, on x86-64 and ARM64.
 - Settings: `aegis.deflate.backend`, `aegis.deflate.dir`, `aegis.deflate.library`.
