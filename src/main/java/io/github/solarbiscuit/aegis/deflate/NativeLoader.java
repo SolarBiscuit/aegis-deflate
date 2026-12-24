@@ -2,6 +2,8 @@ package io.github.solarbiscuit.aegis.deflate;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
@@ -21,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Chooses the backend: finds the library for this system, puts it into a folder that only this user can write to, loads it and tests it.
@@ -245,10 +248,21 @@ final class NativeLoader {
         if (platform.startsWith("unsupported")) {
             return List.of();
         }
-        if (platform.startsWith("linux")) { // which C library this is shows best by trying
-            return List.of(new Library(platform, null), new Library(platform + "_musl", null));
+        if (platform.startsWith("linux")) { // the one that fits comes first: musl would load the file for glibc too
+            Library glibc = new Library(platform, null);
+            Library musl = new Library(platform + "_musl", null);
+            return runsOnMusl() ? List.of(musl, glibc) : List.of(glibc, musl);
         }
         return List.of(new Library(platform, null));
+    }
+
+    /** Looks for musl among the files of this process. That musl is installed says nothing: some systems with glibc have it too. */
+    private static boolean runsOnMusl() {
+        try (Stream<String> files = Files.lines(Path.of("/proc/self/maps"), StandardCharsets.ISO_8859_1)) {
+            return files.anyMatch(file -> file.contains("/ld-musl-"));
+        } catch (IOException | UncheckedIOException e) {
+            return false;
+        }
     }
 
     // Where to put it
